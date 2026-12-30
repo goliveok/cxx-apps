@@ -1,0 +1,73 @@
+name: iOS Simulator (cloud)
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hello-ios-simulator:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      JOBS: 2
+      ALLOW_LOW_RAM: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select simulator architecture
+        shell: bash
+        run: |
+          if [[ "$(uname -m)" == "arm64" ]]; then
+            echo "ARCH=arm64" >> "$GITHUB_ENV"
+          else
+            echo "ARCH=x86_64" >> "$GITHUB_ENV"
+          fi
+
+      - name: Show cloud toolchain
+        shell: bash
+        run: |
+          uname -m
+          xcodebuild -version
+          xcode-select -p
+          if ! command -v cmake >/dev/null 2>&1; then
+            brew install cmake
+          fi
+          cmake --version
+          xcrun simctl list runtimes
+
+      - name: Ensure iOS Simulator runtime
+        shell: bash
+        run: |
+          if ! xcrun simctl list runtimes | grep -qE '^iOS '; then
+            xcodebuild -downloadPlatform iOS
+          fi
+
+      - name: Build, install and launch HelloWorldIOS (headless)
+        shell: bash
+        run: |
+          chmod +x scripts/*.sh
+          ./scripts/run_ios_sim.sh
+
+      - name: Capture simulator screenshot
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          ./scripts/screenshot_ios.sh artifacts/hello-ios.png
+
+      - name: Stop simulator
+        if: always()
+        shell: bash
+        run: xcrun simctl shutdown all || true
+
+      - name: Upload simulator screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hello-ios-screenshot
+          path: artifacts/hello-ios.png
+          if-no-files-found: warn
