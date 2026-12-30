@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   hello-ios-simulator:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 60
     env:
       JOBS: 2
